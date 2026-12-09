@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pour Bae</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Outfit:wght@300;400;600&display=swap">
+<style>
+/* Layout: une seule carte centrée qui change d'étape (enveloppe → lettre → question → merci), sur un ciel de nuit avec des cœurs qui flottent */
+:root{
+  --night:#1c0f1f;
+  --plum:#2d1530;
+  --rose:#f2a6bd;
+  --blush:#ffd9e3;
+  --ink:#fbeff3;
+  --muted:#c9a9b6;
+  --paper:#fff6f8;
+  --paper-ink:#3a1d33;
+  --hand:"Caveat","Segoe Script","Bradley Hand",cursive;
+  --body:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{
+  background:radial-gradient(120% 80% at 50% 0%,var(--plum),var(--night) 70%);
+  background-color:var(--night);
+  color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;
+  overflow-x:hidden;
+}
+canvas#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+main{
+  position:relative;z-index:1;min-height:100%;
+  display:grid;place-items:center;
+  padding-block:32px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  box-sizing:border-box;
+}
+.step{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;animation:rise .7s ease both}
+@keyframes rise{from{opacity:.001;transform:translateY(14px)}to{opacity:1;transform:none}}
+.eyebrow{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+h1,h2{font-family:var(--hand);font-weight:700;margin:0;line-height:1.05;text-wrap:balance;color:var(--blush)}
+h1{font-size:clamp(46px,12vw,72px)}
+h2{font-size:clamp(38px,9vw,56px)}
+p{margin:0}
+
+/* Enveloppe */
+.envelope{
+  position:relative;width:min(300px,80vw);aspect-ratio:3/2;max-width:100%;
+  background:var(--rose);border-radius:10px;cursor:pointer;border:0;padding:0;
+  box-shadow:0 20px 50px -18px rgba(0,0,0,.6);
+  transition:transform .25s ease;
+}
+.envelope:hover{transform:translateY(-4px) rotate(-1deg)}
+.envelope:focus-visible{outline:3px solid var(--blush);outline-offset:6px}
+.envelope::before{ /* rabat */
+  content:"";position:absolute;inset:0 0 auto 0;height:62%;
+  background:#e48fa9;clip-path:polygon(0 0,100% 0,50% 100%);border-radius:10px 10px 0 0;
+}
+.envelope .seal{
+  position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);
+  width:56px;height:56px;border-radius:50%;background:#b3264f;
+  display:grid;place-items:center;color:var(--paper);font-family:var(--hand);font-size:24px;font-weight:700;
+  box-shadow:0 4px 10px rgba(0,0,0,.3);
+}
+.hint{font-size:14px;color:var(--muted)}
+
+/* Lettre */
+.letter{
+  background:var(--paper);color:var(--paper-ink);text-align:left;
+  border-radius:4px;padding:32px 28px;width:100%;box-sizing:border-box;
+  box-shadow:0 24px 60px -20px rgba(0,0,0,.7);
+  background-image:repeating-linear-gradient(to bottom,transparent 0 31px,#f3d4de 31px 32px);
+  background-position:0 14px;
+}
+.letter .to{font-family:var(--hand);font-size:34px;font-weight:700;color:#b3264f;margin-bottom:10px}
+.letter p{font-family:var(--hand);font-size:24px;line-height:32px;margin-bottom:16px}
+.letter .sign{text-align:right;font-size:28px;margin:8px 0 0}
+
+/* Boutons */
+.btn{
+  font-family:var(--body);font-size:17px;font-weight:600;border:0;border-radius:999px;
+  padding:14px 30px;cursor:pointer;transition:transform .2s ease,background .2s ease;
+}
+.btn:focus-visible{outline:3px solid var(--blush);outline-offset:4px}
+.btn-main{background:var(--rose);color:var(--paper-ink)}
+.btn-main:hover{background:var(--blush)}
+.btn-ghost{background:transparent;color:var(--muted);border:1.5px solid #5a3a55}
+
+.choices{position:relative;width:100%;min-height:170px;display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap}
+#yes{transform-origin:center}
+#no{position:relative}
+#no.loose{position:fixed;z-index:5;transition:left .25s ease,top .25s ease}
+.plea{min-height:1.6em;color:var(--rose);font-weight:600}
+
+.heart-big{width:96px;height:96px;animation:beat 1.1s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.15)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
+.small{font-size:15px;color:var(--muted)}
+
+@media (prefers-reduced-motion:reduce){
+  .step,.heart-big{animation:none}
+  #no.loose{transition:none}
+}
+*{box-sizing:border-box}
+</style>
+
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<main>
+  <!-- 1. Enveloppe -->
+  <section class="step" id="s-envelope">
+    <span class="eyebrow">Une lettre pour</span>
+    <h1>Mounirath</h1>
+    <button class="envelope" id="open" aria-label="Ouvrir la lettre"><span class="seal">B</span></button>
+    <p class="hint">Touche l'enveloppe pour l'ouvrir</p>
+  </section>
+
+  <!-- 2. Lettre -->
+  <section class="step" id="s-letter" hidden>
+    <article class="letter">
+      <div class="to">Ma Bae,</div>
+      <p>Je sais que je t'ai fait de la peine, et je m'en veux vraiment. Tu ne méritais pas ça.</p>
+      <p>Je ne cherche pas d'excuses. J'ai eu tort, et je le reconnais. Te voir triste à cause de moi, c'est la pire sensation du monde.</p>
+      <p>Tu comptes énormément pour moi. Je veux faire mieux, t'écouter davantage et prendre soin de toi comme tu le mérites.</p>
+      <p>Alors voilà, du fond du cœur : pardon, Bae.</p>
+      <p class="sign">Celui qui t'aime ♥</p>
+    </article>
+    <button class="btn btn-main" id="toQuestion">Continuer</button>
+  </section>
+
+  <!-- 3. Question -->
+  <section class="step" id="s-question" hidden>
+    <span class="eyebrow">Une seule question</span>
+    <h2>Tu me pardonnes, Bae ?</h2>
+    <div class="choices">
+      <button class="btn btn-main" id="yes">Oui</button>
+      <button class="btn btn-ghost" id="no">Non</button>
+    </div>
+    <p class="plea" id="plea" aria-live="polite"></p>
+  </section>
+
+  <!-- 4. Merci -->
+  <section class="step" id="s-thanks" hidden>
+    <svg class="heart-big" viewBox="0 0 32 29" aria-hidden="true"><path fill="#f2a6bd" d="M16 29 2.6 15.6A8.3 8.3 0 0 1 14.4 3.9L16 5.5l1.6-1.6a8.3 8.3 0 0 1 11.8 11.7Z"/></svg>
+    <h2>Merci, Bae</h2>
+    <p>Tu viens de rendre quelqu'un très heureux.<br>Je te promets de te le prouver.</p>
+    <p class="small">Maintenant, réponds-moi vite sur ton téléphone ♥</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function show(id){
+    document.querySelectorAll('.step').forEach(function(s){ s.hidden = s.id !== id; });
+    window.scrollTo(0,0);
+  }
+
+  document.getElementById('open').addEventListener('click', function(){ show('s-letter'); });
+  document.getElementById('toQuestion').addEventListener('click', function(){ show('s-question'); });
+
+  var yes = document.getElementById('yes');
+  var no = document.getElementById('no');
+  var plea = document.getElementById('plea');
+  var tries = 0;
+  var lines = [
+    "Tu es sûre ?",
+    "Réfléchis encore un peu...",
+    "S'il te plaît Bae",
+    "Je t'apporte des chocolats ?",
+    "Le bouton Non est fatigué",
+    "Allez, appuie sur Oui",
+    "Je sais que tu souris là"
+  ];
+
+  function dodge(e){
+    if(e) e.preventDefault();
+    tries++;
+    plea.textContent = lines[Math.min(tries-1, lines.length-1)];
+    var scale = Math.min(1 + tries*0.18, 2.4);
+    yes.style.transform = 'scale(' + scale + ')';
+    var r = no.getBoundingClientRect();
+    if(!no.classList.contains('loose')){
+      no.style.left = r.left + 'px'; no.style.top = r.top + 'px';
+      no.classList.add('loose');
+    }
+    var pad = 16;
+    var maxX = window.innerWidth - r.width - pad;
+    var maxY = window.innerHeight - r.height - pad;
+    no.style.left = Math.max(pad, Math.random()*maxX) + 'px';
+    no.style.top = Math.max(pad, Math.random()*maxY) + 'px';
+    var shrink = Math.max(1 - tries*0.08, 0.5);
+    no.style.fontSize = (17*shrink) + 'px';
+  }
+  no.addEventListener('mouseenter', dodge);
+  no.addEventListener('touchstart', dodge, {passive:false});
+  no.addEventListener('click', dodge);
+
+  yes.addEventListener('click', function(){
+    no.remove();
+    show('s-thanks');
+    burst();
+  });
+
+  /* Cœurs qui flottent */
+  var c = document.getElementById('sky'), ctx = c.getContext('2d');
+  var hearts = [], dpr = Math.min(window.devicePixelRatio||1, 2);
+  function size(){ c.width = innerWidth*dpr; c.height = innerHeight*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+  size(); addEventListener('resize', size);
+  function make(x,y,fast){
+    return {x:x, y:y, s:6+Math.random()*12, vy:fast?-(1.5+Math.random()*3):-(0.25+Math.random()*0.5),
+      vx:fast?(Math.random()-.5)*4:(Math.random()-.5)*0.3, a:fast?1:0.15+Math.random()*0.35,
+      fade:fast?0.006:0, hue:Math.random()<.5?'242,166,189':'255,217,227'};
+  }
+  for(var i=0;i<26;i++) hearts.push(make(Math.random()*innerWidth, Math.random()*innerHeight, false));
+  function heart(h){
+    ctx.save(); ctx.translate(h.x,h.y); ctx.scale(h.s/16,h.s/16);
+    ctx.fillStyle='rgba('+h.hue+','+h.a+')';
+    ctx.beginPath(); ctx.moveTo(0,5);
+    ctx.bezierCurveTo(-8,-2,-8,-10,-3,-10); ctx.bezierCurveTo(-1,-10,0,-8,0,-7);
+    ctx.bezierCurveTo(0,-8,1,-10,3,-10); ctx.bezierCurveTo(8,-10,8,-2,0,5);
+    ctx.fill(); ctx.restore();
+  }
+  function burst(){
+    var n = reduce ? 20 : 90;
+    for(var i=0;i<n;i++) hearts.push(make(innerWidth/2+(Math.random()-.5)*120, innerHeight*0.6, true));
+    if(reduce) draw();
+  }
+  function draw(){
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    hearts = hearts.filter(function(h){ return h.a > 0.01; });
+    hearts.forEach(function(h){
+      h.x += h.vx; h.y += h.vy; h.a -= h.fade;
+      if(!h.fade && h.y < -20){ h.y = innerHeight+20; h.x = Math.random()*innerWidth; }
+      heart(h);
+    });
+  }
+  if(reduce){ draw(); }
+  else { (function loop(){ draw(); requestAnimationFrame(loop); })(); }
+})();
+</script>
+
+</body>
+</html>
